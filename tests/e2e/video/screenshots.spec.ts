@@ -95,12 +95,16 @@ test("screenshot-faces-setup-modal", async ({ page }) => {
   await homePage.submit.click();
 
   await expect(homePage.facesDeclineButton).toBeVisible();
-  await expect(page).toHaveScreenshot("faces-setup-modal.png");
+  await expect(homePage.facesSetupModal).toHaveScreenshot(
+    "faces-setup-modal.png",
+  );
 
   await page.getByLabel("Codice dell'educatore").fill("K7PM3XQ2");
   await page.getByRole("button", { name: "Accetto" }).click();
   await expect(page.getByText(FACES_CODE_INVALID)).toBeVisible();
-  await expect(page).toHaveScreenshot("faces-setup-modal-invalid.png");
+  await expect(homePage.facesSetupModal).toHaveScreenshot(
+    "faces-setup-modal-invalid.png",
+  );
 });
 
 // Pagina degli educatori che genera i codici monouso
