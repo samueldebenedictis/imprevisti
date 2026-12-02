@@ -7,7 +7,8 @@
 #
 # Regole:
 # - si copiano gli screenshot citati in tesi.tex (\shot, \shotS, \shotH,
-#   \storypanel, \includegraphics{immagini/screenshots/...});
+#   \shotT, \shotTH, \storypanel, \screenshot[opzioni]{...} con opzioni
+#   facoltative, \includegraphics{immagini/screenshots/...});
 # - si copiano anche tutti gli altri screenshot delle spec screenshots*, anche
 #   se tesi.tex non li cita ancora, così sono pronti da citare;
 # - se esiste la versione "-faces" di uno screenshot (fotografia FACES vera,
@@ -34,7 +35,7 @@ mkdir -p "$DEST_DIR"
 
 # Nomi (senza .png) degli screenshot usati dalla tesi
 mapfile -t used < <(
-  grep -oE '\\(shot|shotS|shotH|storypanel)\{[^}#]+\}|immagini/screenshots/[A-Za-z0-9_-]+' "$TEX" |
+  grep -oE '\\(shot|shotS|shotH|shotT|shotTH|storypanel|screenshot(\[[^]]*\])?)\{[^}#]+\}|immagini/screenshots/[A-Za-z0-9_-]+' "$TEX" |
     sed -E 's#.*[{/]##; s#\}$##' | sort -u
 )
 

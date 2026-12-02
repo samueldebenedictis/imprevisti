@@ -39,6 +39,9 @@ export class HomePage {
     await this.singleModeButton.click();
   }
 
+  /** Riquadro con il bordo della finestra FACES all'avvio, senza lo sfondo. */
+  facesSetupModal = this.page.locator("div.z-50 > div");
+
   /** Finestra FACES all'avvio: "Gioca senza codice" (volti illustrati). */
   facesDeclineButton = this.page.getByRole("button", {
     name: FACES_SETUP_DECLINE,
