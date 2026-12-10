@@ -95,7 +95,7 @@ const DiceResultModal: React.FC<DiceResultModalProps> = ({
 
   return (
     <div className="ui-text-dark fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="ui-border-dark min-w-[600px] bg-white p-6 text-center shadow-lg">
+      <div className="ui-border-dark min-w-[37.5rem] bg-white p-6 text-center shadow-lg">
         <div className="relative mb-4">
           <h2 className="ui-text-title text-center">
             {MODAL_TITLE_TURN_RESULT}

@@ -11,6 +11,7 @@ import { useConfigStore } from "@/store/config-store";
 import { ACTION_TYPE_LABELS } from "@/store/game-store";
 import type { PublicSessionState } from "@/types/session";
 import BoardComponent from "../../components/board";
+import FitToScreen from "../../components/fit-to-screen";
 import GameOverOverlay from "../../components/game-over-overlay";
 import HostActionOverlay from "../../components/host-action-overlay";
 import HostBattleOverlay from "../../components/host-battle-overlay";
@@ -231,7 +232,7 @@ export default function MultiplayerSessionPage() {
     <>
       <div className="mt-6 flex items-start justify-center gap-8 p-4">
         {/* Sidebar host */}
-        <div className="sticky top-6 flex w-48 flex-shrink-0 flex-col gap-4 self-start">
+        <div className="flex w-48 flex-shrink-0 flex-col gap-4">
           <div className="ui-border-dark flex flex-col gap-1 bg-gray-100 p-4">
             <p className="ui-text-subtitle">
               {LEFT_BAR_CURRENT_TURN}{" "}
@@ -261,17 +262,19 @@ export default function MultiplayerSessionPage() {
         </div>
 
         {/* Board */}
-        <div className="relative flex flex-shrink-0 flex-col items-center justify-center">
-          {BoardComponent({ squares: squaresC, cols: 5 })}
-          <PawnsLayer
-            players={playersPositions}
-            currentPlayerId={
-              currentPlayer ? String(currentPlayer.getId()) : null
-            }
-            cols={5}
-            totalSquares={size}
-          />
-        </div>
+        <FitToScreen>
+          <div className="relative">
+            {BoardComponent({ squares: squaresC, cols: 5 })}
+            <PawnsLayer
+              players={playersPositions}
+              currentPlayerId={
+                currentPlayer ? String(currentPlayer.getId()) : null
+              }
+              cols={5}
+              totalSquares={size}
+            />
+          </div>
+        </FitToScreen>
 
         {/* Game over overlay */}
         {session.gameOver && (
