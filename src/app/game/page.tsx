@@ -6,6 +6,7 @@ import { MoveSquare } from "@/model/square";
 import { useCurrentPlayer, useGameStore } from "../../store/game-store";
 import { URL_HOME } from "../../vars";
 import BoardComponent from "../components/board";
+import FitToScreen from "../components/fit-to-screen";
 import GameOverOverlay from "../components/game-over-overlay";
 import LeftBar from "../components/left-bar";
 import PawnsLayer from "../components/pawns-layer";
@@ -98,7 +99,7 @@ export default function Page() {
 
   return (
     <div className="mt-6 flex items-start justify-center gap-8 p-4">
-      <div className="sticky top-30 flex-shrink-0 self-start">
+      <div className="flex-shrink-0">
         {currentPlayer && (
           <LeftBar
             currentPlayer={currentPlayer}
@@ -119,18 +120,22 @@ export default function Page() {
           />
         )}
       </div>
-      <div className="relative flex flex-shrink-0 flex-col items-center justify-center">
-        {BoardComponent({
-          squares: squaresC,
-          cols: 5,
-        })}
-        <PawnsLayer
-          players={playersPositions}
-          currentPlayerId={currentPlayer ? String(currentPlayer.getId()) : null}
-          cols={5}
-          totalSquares={size}
-        />
-      </div>
+      <FitToScreen>
+        <div className="relative">
+          {BoardComponent({
+            squares: squaresC,
+            cols: 5,
+          })}
+          <PawnsLayer
+            players={playersPositions}
+            currentPlayerId={
+              currentPlayer ? String(currentPlayer.getId()) : null
+            }
+            cols={5}
+            totalSquares={size}
+          />
+        </div>
+      </FitToScreen>
       <DiceResultModal
         isOpen={isModalOpen}
         onClose={actions.closeModal}

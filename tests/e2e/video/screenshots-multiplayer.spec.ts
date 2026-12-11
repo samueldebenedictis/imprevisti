@@ -996,3 +996,180 @@ test("screenshot-player-game-over", async ({ page }) => {
     fullPage: true,
   });
 });
+
+// ---------------------------------------------------------------------------
+// Avviso a chi resta sul risultato del dado senza premere Avanti
+// ---------------------------------------------------------------------------
+
+const NOTICE_PLAYERS = [
+  { id: "0", name: "Anna" },
+  { id: "1", name: "Bruno" },
+  { id: "2", name: "Carla" },
+];
+
+function noticeSession(
+  sessionId: string,
+  updatedAt: number,
+  overrides: Record<string, unknown> = {},
+) {
+  return baseSession(sessionId, {
+    players: NOTICE_PLAYERS,
+    started: true,
+    gameState: makeGameState(
+      NOTICE_PLAYERS.map((p) => ({ id: Number(p.id), name: p.name })),
+      [1, 0, 0],
+    ),
+    currentPlayerId: "0",
+    updatedAt,
+    ...overrides,
+  });
+}
+
+function lastMove(actorPlayerId: string, diceResult: number, rolledAt: number) {
+  return {
+    actorPlayerId,
+    diceResult,
+    squareNumber: 1 + diceResult,
+    squareType: "normal",
+    rolledAt,
+  };
+}
+
+// Stato del server simulato e modificabile durante il test: le GET (anche il
+// long-polling) restituiscono quello attuale, il lancio lo sostituisce con
+// afterRoll
+async function mockLiveSession(
+  page: Page,
+  sessionId: string,
+  initial: Record<string, unknown>,
+  afterRoll: Record<string, unknown>,
+) {
+  const server = { state: initial };
+  await page.route(`**/api/sessions/${sessionId}**`, async (route) => {
+    const request = route.request();
+    if (request.method() === "POST" && request.url().endsWith("/roll")) {
+      server.state = afterRoll;
+      await route.fulfill({ json: afterRoll });
+    } else if (request.method() === "GET") {
+      await route.fulfill({ json: server.state });
+    } else {
+      await route.continue();
+    }
+  });
+  return server;
+}
+
+// Anna lancia (3) e resta sul risultato. L'orologio della pagina è fermo:
+// l'animazione del dado e il conto alla rovescia avanzano solo quando il test
+// lo fa avanzare
+async function rollAndStayOnResult(page: Page, sessionId: string) {
+  await page.clock.install();
+  await page.goto(`/player/${sessionId}/0`);
+  await expect(page.getByTestId("dice-face-unrolled")).toHaveClass(/active/);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+  await page.getByRole("button", { name: "Lancia il dado" }).click();
+  // Animazione del lancio (1,2 s)
+  await page.clock.runFor(1300);
+  await expect(page.getByText(/Hai tirato un/)).toBeVisible();
+}
+
+test("screenshot-player-roll-notice-other-playing", async ({ page }) => {
+  await page.setViewportSize(VIEWPORT_MOBILE);
+  const server = await mockLiveSession(
+    page,
+    "NOTE01",
+    noticeSession("NOTE01", 1000),
+    noticeSession("NOTE01", 2000, {
+      currentPlayerId: "1",
+      diceResult: 3,
+      lastMoveInfo: lastMove("0", 3, 2000),
+    }),
+  );
+  await rollAndStayOnResult(page, "NOTE01");
+
+  // Finché la partita è ferma su Bruno, nessun avviso
+  await expect(page.getByTestId("roll-notice")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Avanti" })).toHaveText(
+    "Avanti",
+  );
+  await expect(page).toHaveScreenshot("player-roll-result.png", {
+    fullPage: true,
+  });
+
+  // Bruno lancia: ora tocca a Carla, Anna è ancora sul risultato
+  server.state = noticeSession("NOTE01", 3000, {
+    currentPlayerId: "2",
+    diceResult: 2,
+    lastMoveInfo: lastMove("1", 2, 3000),
+  });
+  await expect(page.getByTestId("roll-notice")).toHaveText(
+    "Sta giocando Carla!",
+  );
+  await expect(page.getByRole("button", { name: "Avanti (5)" })).toBeVisible();
+  await expect(page).toHaveScreenshot("player-roll-notice-other-playing.png", {
+    fullPage: true,
+  });
+
+  // Senza premere Avanti, dopo 5 secondi passa da sola all'attesa
+  await page.clock.runFor(5000);
+  await expect(page.getByText("Turno di")).toBeVisible();
+  await expect(page.getByText(/Hai tirato un/)).toHaveCount(0);
+});
+
+test("screenshot-player-roll-notice-your-turn", async ({ page }) => {
+  await page.setViewportSize(VIEWPORT_MOBILE);
+  // Il lancio porta Anna su un Mimo: tocca a lei
+  await mockLiveSession(
+    page,
+    "NOTE02",
+    noticeSession("NOTE02", 1000),
+    noticeSession("NOTE02", 2000, {
+      diceResult: 3,
+      lastMoveInfo: { ...lastMove("0", 3, 2000), squareType: "mime" },
+      pendingAction: {
+        type: "mime",
+        card: { cardTitle: "Sci", cardText: "" },
+        actorPlayerId: "0",
+        targetPlayerId: null,
+      },
+    }),
+  );
+  await rollAndStayOnResult(page, "NOTE02");
+
+  await expect(page.getByTestId("roll-notice")).toHaveText("Tocca a te!");
+  await expect(page.getByRole("button", { name: "Avanti (5)" })).toBeVisible();
+  await expect(page).toHaveScreenshot("player-roll-notice-your-turn.png", {
+    fullPage: true,
+  });
+
+  // Dopo 5 secondi si apre da sola la carta del mimo
+  await page.clock.runFor(5000);
+  await expect(page.getByText("Sci")).toBeVisible();
+});
+
+test("player-roll-result-leaves-at-once-when-turn-is-back", async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORT_MOBILE);
+  const server = await mockLiveSession(
+    page,
+    "NOTE03",
+    noticeSession("NOTE03", 1000),
+    noticeSession("NOTE03", 2000, {
+      currentPlayerId: "1",
+      diceResult: 3,
+      lastMoveInfo: lastMove("0", 3, 2000),
+    }),
+  );
+  await rollAndStayOnResult(page, "NOTE03");
+
+  // Bruno e Carla hanno giocato: di nuovo il turno di Anna. Orologio fermo,
+  // quindi se passa al dado non è per il conto alla rovescia
+  server.state = noticeSession("NOTE03", 3000, {
+    currentPlayerId: "0",
+    diceResult: 4,
+    lastMoveInfo: lastMove("2", 4, 3000),
+  });
+  await expect(page.getByText("È il tuo turno!")).toBeVisible();
+  await expect(page.getByTestId("dice-face-unrolled")).toHaveClass(/active/);
+});
