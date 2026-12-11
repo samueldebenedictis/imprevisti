@@ -227,6 +227,9 @@ export default function MultiplayerSessionPage() {
     (p) => p.id === session.currentPlayerId,
   );
   const pendingAction = session.pendingAction;
+  const lastRollerName = session.players.find(
+    (p) => p.id === session.lastMoveInfo?.actorPlayerId,
+  )?.name;
 
   return (
     <>
@@ -240,8 +243,15 @@ export default function MultiplayerSessionPage() {
                 {currentTurnPlayer?.name ?? "..."}
               </span>
             </p>
-            {session.diceResult !== null && (
-              <p className="ui-text-normal">Dado: {session.diceResult}</p>
+            {/* Ultimo lancio con il nome di chi l'ha fatto: un "Dado: 4" sotto
+                il turno di un altro sembrerebbe il suo risultato */}
+            {session.lastMoveInfo && (
+              <p className="ui-text-normal">
+                {lastRollerName}{" "}
+                {session.lastMoveInfo.diceResult === 0
+                  ? "ha saltato il turno"
+                  : `ha tirato ${session.lastMoveInfo.diceResult}`}
+              </p>
             )}
             <div className="ui-text-subtitle mt-2">
               {LEFT_BAR_PLAYERS_POSITION}

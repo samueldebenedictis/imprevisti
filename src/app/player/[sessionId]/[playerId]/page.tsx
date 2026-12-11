@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { IdleOverlay } from "@/app/components/idle-overlay";
 import PlayerActionView from "@/app/components/player-action-view";
 import PlayerGameOverView from "@/app/components/player-game-over-view";
-import PlayerRollResultView from "@/app/components/player-roll-result-view";
+import PlayerRollResultView, {
+  type RollResultNotice,
+} from "@/app/components/player-roll-result-view";
 import PlayerRollView from "@/app/components/player-roll-view";
 // playerId viene dall'URL — persiste alla chiusura del tab
 import { useSessionPolling } from "@/lib/use-session-polling";
@@ -14,6 +16,19 @@ import {
   type PublicSessionState,
 } from "@/types/session";
 
+// Cosa sta succedendo nella partita: cambia quando qualcuno lancia, quando
+// passa il turno o quando un'azione inizia, cambia bersaglio o si chiude
+function gameStepKey(state: PublicSessionState): string {
+  const action = state.pendingAction;
+  return [
+    state.currentPlayerId,
+    action?.type,
+    action?.actorPlayerId,
+    action?.targetPlayerId,
+    state.lastMoveInfo?.rolledAt,
+  ].join("|");
+}
+
 export default function PlayerPage() {
   const { sessionId, playerId } = useParams<{
     sessionId: string;
@@ -22,6 +37,12 @@ export default function PlayerPage() {
   const [isRolling, setIsRolling] = useState(false);
   const [localDiceResult, setLocalDiceResult] = useState<number | null>(null);
   const [localMoveInfo, setLocalMoveInfo] = useState<LastMoveInfo | null>(null);
+  // Stato della partita subito dopo il proprio lancio: serve a capire se,
+  // mentre l'alunno è ancora sul risultato, la partita è andata avanti
+  const [rollSnapshot, setRollSnapshot] = useState<{
+    key: string;
+    updatedAt: number;
+  } | null>(null);
   const { session, error, idleState, resume } = useSessionPolling(sessionId);
 
   // Usato per rilevare quando pendingAction sparisce (azione risolta)
@@ -32,6 +53,7 @@ export default function PlayerPage() {
       // L'azione è stata appena risolta: azzera info stantia dal lancio
       setLocalMoveInfo(null);
       setLocalDiceResult(null);
+      setRollSnapshot(null);
     }
     prevPendingAction.current = session.pendingAction;
   }, [session, session?.pendingAction]);
@@ -41,6 +63,45 @@ export default function PlayerPage() {
     session?.currentPlayerId === playerId && !session?.pendingAction;
   const isActor = action?.actorPlayerId === playerId;
   const isTarget = action?.targetPlayerId === playerId;
+  const needsMe = isMyTurn || isActor || isTarget;
+  // Stato ricevuto dopo il proprio lancio: un polling partito prima porta
+  // ancora il turno appena giocato e farebbe credere "tocca di nuovo a te"
+  const sessionAfterRoll =
+    !!session && !!rollSnapshot && session.updatedAt >= rollSnapshot.updatedAt;
+  const gameMovedOn =
+    !!session &&
+    !!rollSnapshot &&
+    session.updatedAt > rollSnapshot.updatedAt &&
+    gameStepKey(session) !== rollSnapshot.key;
+
+  const clearRollResult = () => {
+    setLocalDiceResult(null);
+    setLocalMoveInfo(null);
+    setRollSnapshot(null);
+  };
+
+  // Ancora sul risultato del dado ma ora tocca a lui (suo turno, azione in cui
+  // è attore o bersaglio): passa subito alla schermata giusta
+  const mustLeaveResult = localDiceResult !== null && gameMovedOn && needsMe;
+  useEffect(() => {
+    if (!mustLeaveResult) return;
+    setLocalDiceResult(null);
+    setLocalMoveInfo(null);
+    setRollSnapshot(null);
+  }, [mustLeaveResult]);
+
+  // Avviso sulla schermata del risultato, con passaggio automatico
+  let rollNotice: RollResultNotice | null = null;
+  if (sessionAfterRoll && needsMe) {
+    rollNotice = { kind: "your-turn" };
+  } else if (gameMovedOn && session) {
+    const playingId = action?.actorPlayerId ?? session.currentPlayerId;
+    rollNotice = {
+      kind: "other-playing",
+      playerName:
+        session.players.find((p) => p.id === playingId)?.name ?? "un altro",
+    };
+  }
 
   const rollDice = async () => {
     setIsRolling(true);
@@ -55,6 +116,7 @@ export default function PlayerPage() {
       ]);
       setLocalDiceResult(res.diceResult);
       setLocalMoveInfo(res.lastMoveInfo ?? null);
+      setRollSnapshot({ key: gameStepKey(res), updatedAt: res.updatedAt });
     } catch {
       // fetch fallita: nessun aggiornamento, il polling riprenderà lo stato corretto
     } finally {
@@ -114,10 +176,8 @@ export default function PlayerPage() {
         <PlayerRollResultView
           diceResult={localDiceResult}
           moveInfo={localMoveInfo}
-          onContinue={() => {
-            setLocalDiceResult(null);
-            setLocalMoveInfo(null);
-          }}
+          notice={rollNotice}
+          onContinue={clearRollResult}
         />
         <IdleOverlay idleState={idleState} onResume={resume} />
       </>

@@ -16,7 +16,12 @@ const diceFaces = [
 ];
 
 export default function Dice({ isRolling, result }: DiceProps) {
-  const [currentFace, setCurrentFace] = useState(0);
+  // null = dado non ancora lanciato: faccia neutra "?", così a inizio turno
+  // non sembra già uscito un numero (es. quello del turno precedente)
+  // Parte già dal risultato, se c'è: niente "?" che sfuma sul numero
+  const [currentFace, setCurrentFace] = useState<number | null>(() =>
+    result && result >= 1 && result <= 6 ? result - 1 : null,
+  );
 
   useEffect(() => {
     if (isRolling) {
@@ -27,9 +32,7 @@ export default function Dice({ isRolling, result }: DiceProps) {
 
       return () => clearInterval(interval);
     } else {
-      if (result && result >= 1 && result <= 6) {
-        setCurrentFace(result - 1);
-      }
+      setCurrentFace(result && result >= 1 && result <= 6 ? result - 1 : null);
     }
   }, [isRolling, result]);
 
@@ -53,6 +56,12 @@ export default function Dice({ isRolling, result }: DiceProps) {
             </div>
           </div>
         ))}
+        <div
+          data-testid="dice-face-unrolled"
+          className={`dice-face ${currentFace === null ? "active" : ""}`}
+        >
+          <span className="font-londrina-solid text-6xl text-gray-800">?</span>
+        </div>
       </div>
     </div>
   );
