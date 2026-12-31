@@ -5,6 +5,7 @@ import { ACTION_LABELS } from "./action-labels";
 import EmotionVideoPlayer from "./emotion-video-player";
 import FaceEmotionImage from "./face-emotion-image";
 import SpectatorSpinner from "./spectator-spinner";
+import SpecialEffectInfoIcon from "./turn-result-modal/special-effect-info-icon";
 import Button from "./ui/button";
 
 const TARGET_INSTRUCTIONS: Record<string, string> = {
@@ -44,13 +45,29 @@ type PlayerActionViewProps =
       actorName?: string;
     };
 
+/** Titolo della sfida con l'icona che ne spiega le regole, come sul tabellone. */
+function ChallengeTitle({
+  actionType,
+  children,
+}: {
+  actionType: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="relative w-full max-w-sm px-8">
+      <h2 className="ui-text-title text-center">{children}</h2>
+      <SpecialEffectInfoIcon actionType={actionType} />
+    </div>
+  );
+}
+
 export default function PlayerActionView(props: PlayerActionViewProps) {
   if (props.phase === "target-selection") {
     return (
       <div className="ui-text-dark my-8 flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
-        <h2 className="ui-text-title">
+        <ChallengeTitle actionType={props.actionType}>
           {ACTION_LABELS[props.actionType] ?? props.actionType}
-        </h2>
+        </ChallengeTitle>
         <p className="ui-text-subtitle">
           {TARGET_SELECTION_PROMPTS[props.actionType] ?? "Chi scegli?"}
         </p>
@@ -73,7 +90,7 @@ export default function PlayerActionView(props: PlayerActionViewProps) {
   if (props.phase === "quiz-actor") {
     return (
       <div className="ui-text-dark my-8 flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
-        <h2 className="ui-text-title">Quiz!</h2>
+        <ChallengeTitle actionType="quiz">Quiz!</ChallengeTitle>
         {props.quizQuestion && (
           <div className="ui-border-dark w-full max-w-sm bg-gray-100 p-6 text-center">
             <p className="ui-text-subtitle">{props.quizQuestion}</p>
@@ -93,9 +110,9 @@ export default function PlayerActionView(props: PlayerActionViewProps) {
       props.actionType !== "emotion-video";
     return (
       <div className="ui-text-dark my-8 flex min-h-screen flex-col items-center justify-center gap-6 p-8">
-        <h2 className="ui-text-title">
+        <ChallengeTitle actionType={props.actionType}>
           {ACTION_LABELS[props.actionType] ?? props.actionType}
-        </h2>
+        </ChallengeTitle>
         {imageUrl && props.actionType === "face-emotion" && (
           <FaceEmotionImage
             imageUrl={imageUrl}
