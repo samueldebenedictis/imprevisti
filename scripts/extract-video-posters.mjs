@@ -21,7 +21,7 @@ import path from "node:path";
 
 const videosDir = path.resolve("public/videos");
 
-const candidates = ["/ms-playwright/ffmpeg-1011/ffmpeg-linux", "ffmpeg"];
+const candidates = ["/ms-playwright/ffmpeg-1013/ffmpeg-linux", "ffmpeg"];
 const ffmpeg = candidates.find((bin) => bin === "ffmpeg" || existsSync(bin));
 
 const files = readdirSync(videosDir).filter((f) => f.endsWith(".webm"));
